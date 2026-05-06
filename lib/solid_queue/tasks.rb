@@ -8,4 +8,17 @@ namespace :solid_queue do
   task start: :environment do
     SolidQueue::Supervisor.start
   end
+
+  desc "validate the Solid Queue configuration for the current Rails env without starting any process"
+  task check: :environment do
+    configuration = SolidQueue::Configuration.new
+
+    if configuration.valid?
+      puts "Solid Queue configuration is valid."
+    else
+      warn "Invalid Solid Queue configuration:"
+      configuration.errors.full_messages.each { |m| warn "  #{m}" }
+      exit 1
+    end
+  end
 end

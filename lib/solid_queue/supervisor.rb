@@ -16,9 +16,32 @@ module SolidQueue
           klass = configuration.mode.fork? ? ForkSupervisor : AsyncSupervisor
           klass.new(configuration).tap(&:start)
         else
+          report_invalid_configuration(configuration)
           abort configuration.errors.full_messages.join("\n") + "\nExiting..."
         end
       end
+
+      private
+        # Surface configuration errors through the SolidQueue logger and the
+        # Rails error reporter so they don't go unnoticed when the process is
+        # daemonised (e.g. systemd) and STDERR is redirected to /dev/null.
+        # See https://github.com/rails/solid_queue/issues/722.
+        def report_invalid_configuration(configuration)
+          message = "Invalid Solid Queue configuration:\n" +
+            configuration.errors.full_messages.join("\n")
+
+          SolidQueue.logger.error(message) if SolidQueue.logger
+          if defined?(Rails) && Rails.respond_to?(:error) && Rails.error
+            Rails.error.report(
+              InvalidConfigurationError.new(message),
+              handled: false,
+              source: "solid_queue"
+            )
+          end
+        rescue => e
+          # Never let reporting failures mask the original config error.
+          warn "[solid_queue] Failed to report invalid configuration: #{e.class}: #{e.message}"
+        end
     end
 
     delegate :mode, :standalone?, to: :configuration

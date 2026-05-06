@@ -36,6 +36,40 @@ class CliTest < ActiveSupport::TestCase
     end
   end
 
+  test "check command exits 0 and prints OK message for a valid configuration" do
+    out, err = capture_io do
+      assert_nothing_raised { SolidQueue::Cli.start([ "check", "--skip-recurring" ]) }
+    end
+
+    assert_match "Solid Queue configuration is valid.", out
+    assert_empty err
+  end
+
+  test "check command exits 1 and prints invalid recurring task errors" do
+    error = assert_raises(SystemExit) do
+      capture_io do
+        SolidQueue::Cli.start([
+          "check",
+          "--recurring_schedule_file", config_file_path(:recurring_with_invalid).to_s
+        ])
+      end
+    end
+    assert_equal 1, error.status
+
+    out, _err = capture_io do
+      begin
+        SolidQueue::Cli.start([
+          "check",
+          "--recurring_schedule_file", config_file_path(:recurring_with_invalid).to_s
+        ])
+      rescue SystemExit
+      end
+    end
+    assert_match "Invalid Solid Queue configuration", out
+    assert_match "periodic_invalid_class", out
+    assert_match "periodic_incorrect_schedule", out
+  end
+
   private
     def configuration_from_cli(**cli_options)
       cli = SolidQueue::Cli.new([], cli_options)

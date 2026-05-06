@@ -20,6 +20,9 @@ loader.setup
 module SolidQueue
   extend self
 
+  class Error < StandardError; end
+  class InvalidConfigurationError < Error; end
+
   DEFAULT_LOGGER = ActiveSupport::Logger.new($stdout)
 
   mattr_accessor :logger, default: DEFAULT_LOGGER

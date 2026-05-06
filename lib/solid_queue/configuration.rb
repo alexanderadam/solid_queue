@@ -89,10 +89,16 @@ module SolidQueue
       end
 
       def ensure_correctly_sized_thread_pool
-        if (db_pool_size = SolidQueue::Record.connection_pool&.size) && db_pool_size < estimated_number_of_threads
+        if (db_pool_size = database_connection_pool_size) && db_pool_size < estimated_number_of_threads
           errors.add(:base, "Solid Queue is configured to use #{estimated_number_of_threads} threads but the " +
             "database connection pool is #{db_pool_size}. Increase it in `config/database.yml`")
         end
+      end
+
+      def database_connection_pool_size
+        SolidQueue::Record.connection_pool&.size
+      rescue ActiveRecord::ConnectionNotEstablished, ActiveRecord::AdapterNotSpecified, ActiveRecord::AdapterNotFound
+        nil
       end
 
       def default_options

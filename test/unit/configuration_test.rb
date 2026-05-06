@@ -172,6 +172,18 @@ class ConfigurationTest < ActiveSupport::TestCase
       configuration.errors.full_messages.first
   end
 
+  test "skips DB-pool validation gracefully when the connection pool is unavailable" do
+    SolidQueue::Record.stubs(:connection_pool).raises(ActiveRecord::ConnectionNotEstablished)
+
+    configuration = SolidQueue::Configuration.new(
+      workers: [ { queues: "background", threads: 50, polling_interval: 10 } ],
+      skip_recurring: true
+    )
+
+    assert configuration.valid?,
+      "Expected configuration to be valid when DB pool is unavailable, got: #{configuration.errors.full_messages.inspect}"
+  end
+
   private
     def assert_processes(configuration, kind, count, **attributes)
       processes = configuration.configured_processes.select { |p| p.kind == kind }
